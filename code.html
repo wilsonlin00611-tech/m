@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>NOIR ACOUSTICS // 偵探聲紋實驗室 V4.1 — 3D 音樂視覺化工作室 (含智慧歌單)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Noto+Serif+TC:wght@500;700;900&family=Special+Elite&display=swap" rel="stylesheet">
+<script async src="https://ga.jspm.io/npm:es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root {
+    --bg-noir: #0b0a09;
+    --paper-dark: #171411;
+    --paper-card: rgba(24, 20, 16, 0.94);
+    --amber-glow: #d49b38;
+    --amber-dim: #7c581d;
+    --crimson-stamp: #a83232;
+    --ink-cream: #e8dec8;
+    --ink-muted: #9a8e7a;
+    --border-brass: rgba(212, 155, 56, 0.38);
+    --font-mono: 'Courier Prime', monospace;
+    --font-serif: 'Noto Serif TC', serif;
+    --font-stamp: 'Special Elite', 'Noto Serif TC', cursive;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg-noir);
+    color: var(--ink-cream);
+    font-family: var(--font-serif);
+    user-select: none;
+  }
+
+  #canvas-container {
+    position: fixed; inset: 0; z-index: 1;
+    background: radial-gradient(circle at 50% 45%, #191510 0%, #070605 100%);
+  }
+
+  /* 偵探暗房邊角暗角與微噪點質感 */
+  .noir-vignette {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none;
+    background:
+      radial-gradient(circle at center, transparent 58%, rgba(0,0,0,0.75) 100%),
+      repeating-linear-gradient(0deg, rgba(255,235,190,0.015) 0px, rgba(255,235,190,0.015) 1px, transparent 1px, transparent 3px);
+  }
+
+  /* 頂部機密檔案標頭列 */
+  header.case-header {
+    position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 14px;
+    background: var(--paper-card);
+    border: 1px solid var(--border-brass);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.75), inset 0 0 0 1px rgba(232,222,200,0.06);
+    backdrop-filter: blur(8px);
+    transition: transform 0.35s ease, opacity 0.35s ease;
+  }
+
+  .case-badge {
+    display: flex; align-items: center; gap: 10px; min-width: 0;
+  }
+
+  .red-stamp {
+    font-family: var(--font-stamp);
+    font-size: 11px; letter-spacing: 1.5px;
+    color: #ff6b6b;
+    border: 1.5px solid var(--crimson-stamp);
+    padding: 2px 6px;
+    transform: rotate(-3deg);
+    white-space: nowrap;
+    background: rgba(168, 50, 50, 0.16);
+  }
+
+  .case-title-wrap { min-width: 0; }
+  .case-title {
+    font-size: 15px; font-weight: 900; letter-spacing: 1px;
+    color: var(--amber-glow);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .case-sub {
+    font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .header-actions {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+
+  /* 通用偵探檔案按鈕 */
+  .det-btn {
+    background: rgba(34, 28, 22, 0.9);
+    color: var(--ink-cream);
+    border: 1px solid var(--border-brass);
+    padding: 6px 10px;
+    font-family: var(--font-serif);
+    font-size: 12px; font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .det-btn:hover {
+    border-color: var(--amber-glow);
+    background: rgba(212, 155, 56, 0.18);
+    color: #fff;
+  }
+  .det-btn.active {
+    background: var(--amber-glow);
+    color: #14100c;
+    border-color: #f3c46b;
+    box-shadow: 0 0 12px rgba(212, 155, 56, 0.45);
+  }
+  .det-btn.danger {
+    border-color: rgba(168, 50, 50, 0.7);
+    color: #f29b9b;
+  }
+  .det-btn.danger.active, .det-btn.danger:hover {
+    background: var(--crimson-stamp);
+    color: #fff;
+  }
+
+  /* 左右抽屜：證物櫃與鑑識台 */
+  .dossier-drawer {
+    position: fixed; top: 68px; bottom: 86px; z-index: 18;
+    width: 290px;
+    background: var(--paper-card);
+    border: 1px solid var(--border-brass);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    backdrop-filter: blur(10px);
+    display: flex; flex-direction: column;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  }
+  .dossier-left { left: 12px; }
+  .dossier-right { right: 12px; width: 310px; }
+
+  .dossier-left.collapsed { transform: translateX(calc(-100% - 20px)); opacity: 0; pointer-events: none; }
+  .dossier-right.collapsed { transform: translateX(calc(100% + 20px)); opacity: 0; pointer-events: none; }
+
+  .folder-tab-header {
+    padding: 9px 12px;
+    border-bottom: 1px dashed var(--border-brass);
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(212, 155, 56, 0.08);
+  }
+  .folder-tab-title {
+    font-size: 13px; font-weight: 700; color: var(--amber-glow);
+    letter-spacing: 0.8px;
+  }
+  .folder-code {
+    font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted);
+  }
+
+  .drawer-scroll {
+    flex: 1; overflow-y: auto; padding: 10px 12px;
+    scrollbar-width: thin; scrollbar-color: var(--amber-dim) transparent;
+  }
+  .drawer-scroll::-webkit-scrollbar { width: 4px; }
+  .drawer-scroll::-webkit-scrollbar-thumb { background: var(--amber-dim); }
+
+  .section-label {
+    font-size: 11px; font-weight: 700; color: var(--amber-glow);
+    letter-spacing: 1px; margin: 10px 0 6px;
+    padding-bottom: 3px; border-bottom: 1px solid rgba(212,155,56,0.22);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .section-label:first-child { margin-top: 2px; }
+
+  /* 12種特效網格 */
+  .fx-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  .fx-btn {
+    text-align: left; padding: 7px 8px;
+    background: rgba(18, 15, 12, 0.85);
+    border: 1px solid rgba(212, 155, 56, 0.25);
+    color: var(--ink-cream);
+    cursor: pointer; transition: all 0.16s ease;
+    position: relative;
+  }
+  .fx-btn .fx-id {
+    display: block; font-family: var(--font-mono); font-size: 9px; color: var(--ink-muted);
+  }
+  .fx-btn .fx-name {
+    display: block; font-size: 12px; font-weight: 700; margin-top: 1px;
+  }
+  .fx-btn:hover { border-color: var(--amber-glow); background: rgba(212,155,56,0.12); }
+  .fx-btn.active {
+    background: rgba(212, 155, 56, 0.24);
+    border-color: var(--amber-glow);
+    box-shadow: inset 3px 0 0 var(--amber-glow);
+  }
+  .fx-btn.active .fx-id { color: var(--amber-glow); }
+
+  /* 滑桿控制項 */
+  .control-row { margin-bottom: 10px; }
+  .control-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; margin-bottom: 4px; color: var(--ink-cream);
+  }
+  .control-val {
+    font-family: var(--font-mono); font-size: 11px; color: var(--amber-glow);
+  }
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 4px;
+    background: rgba(212, 155, 56, 0.22); outline: none; border-radius: 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 13px; height: 13px;
+    background: var(--amber-glow); border: 1px solid #14100c;
+    cursor: pointer; transform: rotate(45deg);
+  }
+
+  /* 主題色票 */
+  .theme-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px;
+  }
+  .theme-btn {
+    padding: 6px 4px; font-size: 11px; font-weight: 700; text-align: center;
+    background: rgba(18,15,12,0.9); border: 1px solid rgba(212,155,56,0.28);
+    color: var(--ink-cream); cursor: pointer;
+  }
+  .theme-btn.active {
+    border-color: var(--amber-glow); background: rgba(212,155,56,0.25); color: #fff;
+  }
+
+  /* 音訊來源按鈕組 */
+  .source-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;
+  }
+
+  /* YouTube 嵌入與分頁擷取 */
+  .yt-box {
+    background: rgba(12, 10, 8, 0.85);
+    border: 1px dashed var(--border-brass);
+    padding: 8px; margin-top: 6px;
+  }
+  .yt-input-row { display: flex; gap: 4px; margin-bottom: 6px; }
+  .yt-input {
+    flex: 1; min-width: 0;
+    background: #0d0b09; border: 1px solid var(--border-brass);
+    color: var(--ink-cream); padding: 5px 7px;
+    font-family: var(--font-mono); font-size: 11px;
+  }
+  .yt-frame-wrap {
+    width: 100%; aspect-ratio: 16/9; background: #000;
+    border: 1px solid rgba(212,155,56,0.2);
+    margin-bottom: 6px; display: none; overflow: hidden;
+  }
+  .yt-frame-wrap.visible { display: block; }
+  .yt-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
+
+  .status-tape {
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.4;
+    color: #e6c27a; background: rgba(212,155,56,0.09);
+    border-left: 2px solid var(--amber-glow);
+    padding: 5px 7px; margin-top: 6px;
+  }
+
+  /* 智慧記憶歌單專屬介面 */
+  .playlist-box {
+    background: rgba(14, 11, 9, 0.9);
+    border: 1px solid var(--border-brass);
+    padding: 8px; margin-top: 8px;
+  }
+  .playlist-list {
+    max-height: 130px; overflow-y: auto; margin-bottom: 6px;
+    scrollbar-width: thin; scrollbar-color: var(--amber-dim) transparent;
+  }
+  .playlist-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 6px; margin-bottom: 4px; background: rgba(25, 20, 16, 0.85);
+    border: 1px solid rgba(212, 155, 56, 0.15); font-size: 11px;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .playlist-item:hover { border-color: var(--amber-glow); background: rgba(212, 155, 56, 0.12); }
+  .playlist-item-title {
+    font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; margin-right: 6px;
+  }
+  .playlist-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .playlist-action-btn {
+    background: none; border: none; color: var(--ink-muted); font-size: 12px; cursor: pointer; padding: 0 3px;
+  }
+  .playlist-action-btn:hover { color: var(--amber-glow); }
+  .playlist-action-btn.del:hover { color: #ff6b6b; }
+
+  .save-current-row {
+    display: flex; gap: 6px; align-items: center; margin-top: 6px;
+  }
+  .playlist-name-input {
+    flex: 1; background: #0d0b09; border: 1px solid var(--border-brass);
+    color: var(--ink-cream); padding: 4px 6px; font-size: 11px;
+    font-family: var(--font-mono);
+  }
+
+  /* 底部監聽台與 32 頻段示波器 */
+  footer.surveillance-dock {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 20;
+    height: 64px;
+    background: var(--paper-card);
+    border: 1px solid var(--border-brass);
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.8);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 14px;
+    transition: transform 0.35s ease, opacity 0.35s ease;
+  }
+
+  .transport-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .spec-wrap {
+    flex: 1; height: 100%; min-width: 0;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .spec-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted);
+  }
+  #spectrum-canvas {
+    width: 100%; height: 32px; display: block;
+    background: rgba(8, 7, 6, 0.85);
+    border: 1px solid rgba(212, 155, 56, 0.2);
+  }
+
+  .energy-meters {
+    display: flex; gap: 8px; flex-shrink: 0;
+    font-family: var(--font-mono); font-size: 10px;
+  }
+  .meter-item { width: 42px; }
+  .meter-bar { height: 4px; background: rgba(255,255,255,0.1); margin-top: 3px; }
+  .meter-fill { height: 100%; width: 0%; background: var(--amber-glow); transition: width 0.05s linear; }
+
+  /* 純視覺模式 */
+  body.pure-visual header.case-header,
+  body.pure-visual .dossier-drawer,
+  body.pure-visual footer.surveillance-dock {
+    opacity: 0; pointer-events: none; transform: translateY(12px);
+  }
+  #exit-pure-btn {
+    position: fixed; top: 14px; right: 14px; z-index: 50;
+    display: none;
+    background: rgba(20, 16, 12, 0.75);
+    border: 1px solid var(--amber-glow);
+    color: var(--amber-glow);
+    padding: 7px 12px; font-size: 12px; font-weight: 700;
+    cursor: pointer; backdrop-filter: blur(6px);
+  }
+  body.pure-visual #exit-pure-btn { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* 檔案拖放覆蓋提示 */
+  #drop-overlay {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(11, 10, 9, 0.88);
+    border: 3px dashed var(--amber-glow);
+    display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: 10px;
+    color: var(--amber-glow); font-size: 20px; font-weight: 900;
+    pointer-events: none;
+  }
+  #drop-overlay.active { display: flex; }
+
+  /* 手機版 390x844 與小螢幕響應式安全設計 */
+  @media (max-width: 820px) {
+    .dossier-drawer {
+      top: 62px; bottom: 78px;
+      width: calc(100vw - 24px);
+      max-width: 366px;
+    }
+    .energy-meters, .case-sub, .hide-mobile { display: none !important; }
+    .case-title { font-size: 13px; }
+    .det-btn { padding: 6px 8px; font-size: 11px; }
+    footer.surveillance-dock { height: 58px; padding: 6px 10px; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div class="noir-vignette"></div>
+
+<div id="drop-overlay">
+  <div>[ 證物音檔接收區 ]</div>
+  <div style="font-size:13px;font-family:var(--font-mono);color:var(--ink-cream);">放開滑鼠以載入 .MP3 / .WAV / .M4A / .OGG 聲紋證物</div>
+</div>
+
+<button id="exit-pure-btn" title="按 ESC 或點擊返回偵探介面">返回偵探檔案 (ESC)</button>
+
+<!-- 頂部機密檔案列 -->
+<header class="case-header">
+  <div class="case-badge">
+    <span class="red-stamp">CASE #V4-NOIR</span>
+    <div class="case-title-wrap">
+      <div class="case-title">偵探聲紋實驗室 // Web Audio V4.1</div>
+      <div class="case-sub" id="device-tier-label">鑑識等級：偵測中...</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="det-btn active" id="toggle-left-btn">證物特效</button>
+    <button class="det-btn active" id="toggle-right-btn">鑑識調校</button>
+    <button class="det-btn" id="pure-visual-btn">純視覺</button>
+    <button class="det-btn hide-mobile" id="fullscreen-btn">全螢幕</button>
+    <button class="det-btn" id="screenshot-btn">擷取證照</button>
+  </div>
+</header>
+
+<!-- 左側抽屜：12種 3D 特效證物櫃 -->
+<aside class="dossier-drawer dossier-left" id="drawer-left">
+  <div class="folder-tab-header">
+    <span class="folder-tab-title">聲紋投影證物櫃 (12種)</span>
+    <span class="folder-code">EXHIBIT-3D</span>
+  </div>
+  <div class="drawer-scroll">
+    <div class="section-label"><span>V4 機密新式投影</span><span>01-06</span></div>
+    <div class="fx-grid" id="fx-grid-v4"></div>
+
+    <div class="section-label"><span>經典粒子檔案庫</span><span>07-12</span></div>
+    <div class="fx-grid" id="fx-grid-classic"></div>
+  </div>
+</aside>
+
+<!-- 右側抽屜：音訊來源、智慧歌單與視覺參數鑑識台 -->
+<aside class="dossier-drawer dossier-right" id="drawer-right">
+  <div class="folder-tab-header">
+    <span class="folder-tab-title">音訊監聽與記憶歌單</span>
+    <span class="folder-code">LAB-CTRL</span>
+  </div>
+  <div class="drawer-scroll">
+    <div class="section-label"><span>音訊證物來源</span><span>LIVE INPUT</span></div>
+    <div class="source-grid">
+      <button class="det-btn active" id="src-synth-btn">原創示範音樂</button>
+      <button class="det-btn" id="src-file-btn">上傳音訊檔</button>
+      <button class="det-btn" id="src-mic-btn">麥克風收音</button>
+      <button class="det-btn" id="src-tab-btn">分享分頁音訊</button>
+    </div>
+    <input type="file" id="audio-file-input" accept=".mp3,.wav,.m4a,.ogg,audio/*" hidden />
+
+    <!-- YouTube 嵌入與分頁擷取 -->
+    <div class="yt-box">
+      <div style="font-size:11px;color:var(--amber-glow);font-weight:700;margin-bottom:4px;">YouTube 監聽嵌入 / 分頁音軌擷取</div>
+      <div class="yt-input-row">
+        <input type="text" class="yt-input" id="yt-url-input" placeholder="貼上 YouTube 網址或影片 ID..." />
+        <button class="det-btn" id="yt-load-btn">嵌入</button>
+      </div>
+      <div class="yt-frame-wrap" id="yt-frame-wrap">
+        <iframe id="yt-iframe" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+      </div>
+      <div class="status-tape" id="audio-status-text">就緒：點擊播放啟動原創偵探合成器示範音樂，或拖放音檔至畫面。</div>
+    </div>
+
+    <!-- 我的證物記憶歌單 (LocalStorage) -->
+    <div class="playlist-box">
+      <div style="font-size:11px;color:var(--amber-glow);font-weight:700;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;">
+        <span>我的證物記憶歌單 (LocalStorage)</span>
+        <span style="font-family:var(--font-mono);font-size:9px;color:var(--ink-muted);" id="playlist-count">0 筆</span>
+      </div>
+      <div class="playlist-list" id="playlist-container">
+        <!-- 動態產生已儲存的音樂清單 -->
+      </div>
+      <div class="save-current-row">
+        <input type="text" class="playlist-name-input" id="save-playlist-name" placeholder="為目前音樂命名以儲存..." />
+        <button class="det-btn" id="save-playlist-btn" title="將目前播放來源永久儲存至下次開啟">儲存到歌單</button>
+      </div>
+    </div>
+
+    <div class="section-label"><span>暗房色彩主題</span><span>PALETTE</span></div>
+    <div class="theme-grid" id="theme-grid">
+      <button class="theme-btn active" data-theme="noir">偵探琥珀</button>
+      <button class="theme-btn" data-theme="candy">糖果</button>
+      <button class="theme-btn" data-theme="neon">霓虹</button>
+      <button class="theme-btn" data-theme="ocean">海洋</button>
+      <button class="theme-btn" data-theme="aurora" style="grid-column: span 2;">極光</button>
+      <button class="det-btn" id="bloom-toggle-btn" style="grid-column: span 2;">Bloom 發光：開</button>
+    </div>
+
+    <div class="section-label"><span>光學與律動校準</span><span>CALIBRATION</span></div>
+
+    <div class="control-row">
+      <div class="control-head"><span>自訂色相 Hue</span><span class="control-val" id="val-hue">38° (主題預設)</span></div>
+      <input type="range" id="ctrl-hue" min="0" max="360" value="38" />
+    </div>
+
+    <div class="control-row">
+      <div class="control-head"><span>畫面亮度</span><span class="control-val" id="val-brightness">70%</span></div>
+      <input type="range" id="ctrl-brightness" min="20" max="130" value="70" />
+    </div>
+
+    <div class="control-row">
+      <div class="control-head"><span>粒子數量</span><span class="control-val" id="val-particles">2500</span></div>
+      <input type="range" id="ctrl-particles" min="500" max="5000" step="100" value="2500" />
+    </div>
+
+    <div class="control-row">
+      <div class="control-head"><span>音樂律動強度</span><span class="control-val" id="val-reactivity">1.20x</span></div>
+      <input type="range" id="ctrl-reactivity" min="0.3" max="2.5" step="0.05" value="1.2" />
+    </div>
+
+    <div class="control-row">
+      <div class="control-head"><span>音樂線條長度</span><span class="control-val" id="val-linelen">1.00x</span></div>
+      <input type="range" id="ctrl-linelen" min="0.4" max="2.2" step="0.05" value="1.0" />
+    </div>
+
+    <div class="control-row">
+      <div class="control-head"><span>主音量輸出</span><span class="control-val" id="val-volume">80%</span></div>
+      <input type="range" id="ctrl-volume" min="0" max="100" value="80" />
+    </div>
+  </div>
+</aside>
+
+<!-- 底部監聽控制台與 32 頻段示波器 -->
+<footer class="surveillance-dock">
+  <div class="transport-controls">
+    <button class="det-btn active" id="play-pause-btn">▶ 播放監聽</button>
+    <button class="det-btn" id="reset-cam-btn" title="重設視角">歸位</button>
+  </div>
+
+  <div class="spec-wrap">
+    <div class="spec-meta">
+      <span id="active-fx-label">目前證物：[01] 雷射隧道</span>
+      <span id="fps-counter">FPS: --</span>
+    </div>
+    <canvas id="spectrum-canvas" width="512" height="48"></canvas>
+  </div>
+
+  <div class="energy-meters">
+    <div class="meter-item">
+      <div>BASS</div>
+      <div class="meter-bar"><div class="meter-fill" id="meter-bass"></div></div>
+    </div>
+    <div class="meter-item">
+      <div>MID</div>
+      <div class="meter-bar"><div class="meter-fill" id="meter-mid"></div></div>
+    </div>
+    <div class="meter-item">
+      <div>HIGH</div>
+      <div class="meter-bar"><div class="meter-fill" id="meter-treble"></div></div>
+    </div>
+  </div>
+</footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ============================================================================
+   1. 裝置三級效能偵測 (桌機 / 平板 / 手機 390x844)
+============================================================================ */
+function detectDeviceTier() {
+  const w = window.innerWidth;
+  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  if (w <= 600) {
+    return { name: '手機模式 (30 FPS 節能防過熱)', targetFps: 30, maxDpr: 1.25, defaultParticles: 1100, defaultBloom: false, isMobile: true };
+  } else if (w <= 1024 && isTouch) {
+    return { name: '平板模式 (45 FPS 均衡)', targetFps: 45, maxDpr: 1.5, defaultParticles: 1800, defaultBloom: true, isMobile: false };
+  }
+  return { name: '桌機鑑識工作站 (60 FPS 高精)', targetFps: 60, maxDpr: 2.0, defaultParticles: 2500, defaultBloom: true, isMobile: false };
+}
+
+const deviceTier = detectDeviceTier();
+document.getElementById('device-tier-label').textContent = `硬體等級：${deviceTier.name}`;
+
+/* ============================================================================
+   2. Web Audio API 真實音訊分析與五種音源引擎 (AudioEngine)
+============================================================================ */
+class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.analyser = null;
+    this.masterGain = null;
+    this.freqData = null;
+
+    this.mode = 'synth'; // 'synth' | 'file' | 'mic' | 'youtube_pending' | 'tab_audio'
+    this.isPlaying = false;
+    this.volume = 0.8;
+
+    // 目前播放項目的中繼資料 (用於智慧歌單儲存)
+    this.currentTrackMeta = { type: 'synth', name: '原創示範音樂', source: null };
+
+    // 輸出分析數據
+    this.bass = 0;
+    this.mid = 0;
+    this.treble = 0;
+    this.bands32 = new Float32Array(32);
+
+    // 外部媒體元素與串流
+    this.audioEl = new Audio();
+    this.audioEl.loop = true;
+    this.audioEl.crossOrigin = 'anonymous';
+    this.fileSourceNode = null;
+    this.fileUrl = null;
+
+    this.mediaStream = null;
+    this.streamSourceNode = null;
+
+    // 內建合成器排程器
+    this.synthTimer = null;
+    this.stepIndex = 0;
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.analyser.smoothingTimeConstant = 0.82;
+      this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.volume;
+      this.analyser.connect(this.masterGain);
+      this.masterGain.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    }
+  }
+
+  stopCurrentInputs(keepMode = false) {
+    if (this.synthTimer) {
+      clearInterval(this.synthTimer);
+      this.synthTimer = null;
+    }
+    if (!this.audioEl.paused) {
+      this.audioEl.pause();
+    }
+    if (this.streamSourceNode) {
+      try { this.streamSourceNode.disconnect(); } catch (e) {}
+      this.streamSourceNode = null;
+    }
+    if (this.mediaStream) {
+      this.mediaStream.getTracks().forEach(t => t.stop());
+      this.mediaStream = null;
+    }
+    if (this.analyser && this.masterGain) {
+      try { this.analyser.disconnect(); } catch (e) {}
+      this.analyser.connect(this.masterGain);
+    }
+    if (!keepMode) {
+      this.zeroBands();
+    }
+  }
+
+  zeroBands() {
+    this.bass = 0;
+    this.mid = 0;
+    this.treble = 0;
+    this.bands32.fill(0);
+  }
+
+  // 模式 1：原創偵探爵士電音合成器
+  startSynth() {
+    this.ensureContext();
+    this.stopCurrentInputs();
+    this.mode = 'synth';
+    this.isPlaying = true;
+    this.stepIndex = 0;
+    this.currentTrackMeta = { type: 'synth', name: '原創示範音樂', source: null };
+
+    const bpm = 114;
+    const stepMs = (60 / bpm / 4) * 1000;
+    const bassNotes = [55.0, 55.0, 65.41, 73.42, 55.0, 55.0, 82.41, 73.42];
+    const arpNotes = [220, 261.63, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66, 261.63, 329.63, 493.88, 523.25, 440.0, 329.63, 261.63, 246.94];
+
+    const triggerStep = () => {
+      if (!this.isPlaying || this.mode !== 'synth') return;
+      const now = this.ctx.currentTime;
+      const s = this.stepIndex % 16;
+
+      if (s % 4 === 0) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(135, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+        gain.gain.setValueAtTime(0.85, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(this.analyser);
+        osc.start(now);
+        osc.stop(now + 0.29);
+      }
+
+      if (s % 2 === 0) {
+        const bFreq = bassNotes[(s / 2) % bassNotes.length];
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(bFreq, now);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(280, now);
+        filter.frequency.exponentialRampToValueAtTime(95, now + 0.18);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.analyser);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      }
+
+      if (s % 2 === 0 || s === 7 || s === 15) {
+        const note = arpNotes[this.stepIndex % arpNotes.length];
+        const osc = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc2.type = 'sine';
+        osc.frequency.setValueAtTime(note, now);
+        osc2.frequency.setValueAtTime(note * 2, now);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.analyser);
+        osc.start(now);
+        osc2.start(now);
+        osc.stop(now + 0.27);
+        osc2.stop(now + 0.27);
+      }
+
+      if (s % 2 === 1 || s === 14) {
+        const bufSize = Math.floor(this.ctx.sampleRate * 0.045);
+        const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = noiseBuf;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 6800;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(s % 4 === 2 ? 0.22 : 0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+        noise.connect(hp);
+        hp.connect(gain);
+        gain.connect(this.analyser);
+        noise.start(now);
+      }
+
+      this.stepIndex++;
+    };
+
+    triggerStep();
+    this.synthTimer = setInterval(triggerStep, stepMs);
+  }
+
+  // 模式 2：本地音訊檔案
+  async loadAudioFile(file, customName = null) {
+    this.ensureContext();
+    this.stopCurrentInputs();
+    this.mode = 'file';
+
+    const trackName = customName || file.name;
+
+    // 若為新上傳的檔案，轉換成 base64 儲存供下次離線還原
+    let base64Data = null;
+    if (!customName && file.size < 12 * 1024 * 1024) { // 限制 12MB 以內以防 localStorage 爆滿
+      base64Data = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    if (this.fileUrl && !customName) {
+      // 保留或重新建立
+    }
+    if (base64Data) {
+      this.fileUrl = base64Data;
+    } else if (!customName) {
+      if (this.fileUrl) URL.revokeObjectURL(this.fileUrl);
+      this.fileUrl = URL.createObjectURL(file);
+    } else {
+      this.fileUrl = file; // 如果從 localStorage 載入的是 base64 字串
+    }
+
+    this.audioEl.src = this.fileUrl;
+    if (!this.fileSourceNode) {
+      this.fileSourceNode = this.ctx.createMediaElementSource(this.audioEl);
+    }
+    this.fileSourceNode.connect(this.analyser);
+    await this.audioEl.play();
+    this.isPlaying = true;
+
+    this.currentTrackMeta = {
+      type: 'file',
+      name: trackName,
+      source: base64Data || (typeof file === 'string' ? file : null)
+    };
+  }
+
+  // 模式 3：YouTube 嵌入播放
+  async loadYouTube(urlOrId, customName = null) {
+    const vid = extractYoutubeId(urlOrId);
+    if (!vid) throw new Error('無效的 YouTube 網址');
+
+    this.stopCurrentInputs();
+    this.mode = 'youtube_pending';
+    this.isPlaying = false;
+    this.zeroBands();
+
+    const trackName = customName || `YouTube: ${vid}`;
+    this.currentTrackMeta = {
+      type: 'youtube',
+      name: trackName,
+      source: `https://www.youtube.com/watch?v=${vid}`
+    };
+
+    const wrap = document.getElementById('yt-frame-wrap');
+    const iframe = document.getElementById('yt-iframe');
+    iframe.src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1`;
+    wrap.classList.add('visible');
+  }
+
+  // 模式 4：麥克風收音
+  async startMicrophone() {
+    this.ensureContext();
+    this.stopCurrentInputs();
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    this.mediaStream = stream;
+    this.streamSourceNode = this.ctx.createMediaStreamSource(stream);
+    try { this.analyser.disconnect(); } catch (e) {}
+    this.streamSourceNode.connect(this.analyser);
+    this.mode = 'mic';
+    this.isPlaying = true;
+    this.currentTrackMeta = { type: 'mic', name: '即時麥克風收音', source: null };
+  }
+
+  // 模式 5：分頁音訊分享
+  async startTabAudioShare() {
+    this.ensureContext();
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    stream.getVideoTracks().forEach(track => track.stop());
+
+    const audioTracks = stream.getAudioTracks();
+    if (!audioTracks || audioTracks.length === 0) {
+      throw new Error('未偵測到分頁音訊軌。');
+    }
+
+    this.stopCurrentInputs();
+    this.mediaStream = stream;
+    this.streamSourceNode = this.ctx.createMediaStreamSource(stream);
+    this.streamSourceNode.connect(this.analyser);
+    this.mode = 'tab_audio';
+    this.isPlaying = true;
+    this.currentTrackMeta = { type: 'tab', name: '瀏覽器分頁音訊分享', source: null };
+
+    audioTracks[0].onended = () => {
+      this.setYoutubePending();
+    };
+  }
+
+  setYoutubePending() {
+    this.stopCurrentInputs();
+    this.mode = 'youtube_pending';
+    this.isPlaying = false;
+    this.zeroBands();
+  }
+
+  togglePlayPause() {
+    if (this.mode === 'youtube_pending') return false;
+    this.ensureContext();
+    if (this.isPlaying) {
+      this.isPlaying = false;
+      if (this.mode === 'synth' && this.synthTimer) {
+        clearInterval(this.synthTimer);
+        this.synthTimer = null;
+      } else if (this.mode === 'file') {
+        this.audioEl.pause();
+      } else if (this.ctx.state === 'running') {
+        this.ctx.suspend();
+      }
+    } else {
+      if (this.mode === 'synth') {
+        this.startSynth();
+      } else if (this.mode === 'file') {
+        this.audioEl.play();
+        this.isPlaying = true;
+      } else {
+        this.ctx.resume();
+        this.isPlaying = true;
+      }
+    }
+    return this.isPlaying;
+  }
+
+  update() {
+    if (this.mode === 'youtube_pending' || !this.analyser || !this.isPlaying) {
+      this.zeroBands();
+      return;
+    }
+
+    this.analyser.getByteFrequencyData(this.freqData);
+    const binCount = this.freqData.length;
+
+    let bSum = 0, mSum = 0, tSum = 0;
+    for (let i = 1; i <= 12; i++) bSum += this.freqData[i];
+    for (let i = 13; i <= 116; i++) mSum += this.freqData[i];
+    for (let i = 117; i <= 340; i++) tSum += this.freqData[i];
+
+    this.bass = (bSum / (12 * 255));
+    this.mid = (mSum / (104 * 255));
+    this.treble = (tSum / (224 * 255));
+
+    for (let b = 0; b < 32; b++) {
+      const startRatio = Math.pow(b / 32, 1.55);
+      const endRatio = Math.pow((b + 1) / 32, 1.55);
+      const startIdx = Math.max(1, Math.floor(startRatio * 360));
+      const endIdx = Math.max(startIdx + 1, Math.floor(endRatio * 360));
+      let sum = 0;
+      for (let k = startIdx; k < endIdx && k < binCount; k++) {
+        sum += this.freqData[k];
+      }
+      this.bands32[b] = sum / ((endIdx - startIdx) * 255);
+    }
+  }
+}
+
+const audioEngine = new AudioEngine();
+
+/* ============================================================================
+   3. 智慧歌單管理系統 (LocalStorage)
+============================================================================ */
+let savedPlaylist = JSON.parse(localStorage.getItem('noir_playlist_v4') || '[]');
+
+function savePlaylistToStorage() {
+  localStorage.setItem('noir_playlist_v4', JSON.stringify(savedPlaylist));
+  renderPlaylistUI();
+}
+
+function renderPlaylistUI() {
+  const containerEl = document.getElementById('playlist-container');
+  const countEl = document.getElementById('playlist-count');
+  containerEl.innerHTML = '';
+  countEl.textContent = `${savedPlaylist.length} 筆`;
+
+  if (savedPlaylist.length === 0) {
+    containerEl.innerHTML = `<div style="text-align:center;font-size:10px;color:var(--ink-muted);padding:10px 0;">尚無儲存的證物音樂，請上傳或輸入並點擊儲存</div>`;
+    return;
+  }
+
+  savedPlaylist.forEach((item, index) => {
+    const div = document.createElement('div');
+    div.className = 'playlist-item';
+    div.innerHTML = `
+      <span class="playlist-item-title" title="${item.name}">[${item.type.toUpperCase().slice(0,3)}] ${item.name}</span>
+      <div class="playlist-actions">
+        <button class="playlist-action-btn play" title="播放此音樂">▶</button>
+        <button class="playlist-action-btn del" title="刪除記錄">✕</button>
+      </div>
+    `;
+
+    div.querySelector('.play').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        if (item.type === 'file' && item.source) {
+          await audioEngine.loadAudioFile(item.source, item.name);
+          setSourceActiveBtn('src-file-btn');
+        } else if (item.type === 'youtube' && item.source) {
+          await audioEngine.loadYouTube(item.source, item.name);
+          setSourceActiveBtn('');
+        } else if (item.type === 'synth') {
+          audioEngine.startSynth();
+          setSourceActiveBtn('src-synth-btn');
+        }
+        document.getElementById('play-pause-btn').textContent = '⏸ 靜音/暫停';
+        updateStatus(`已從記憶歌單載入：${item.name}`);
+      } catch (err) {
+        updateStatus(`載入歌單項目失敗：${err.message}`);
+      }
+    });
+
+    div.querySelector('.del').addEventListener('click', (e) => {
+      e.stopPropagation();
+      savedPlaylist.splice(index, 1);
+      savePlaylistToStorage();
+    });
+
+    containerEl.appendChild(div);
+  });
+}
+
+document.getElementById('save-playlist-btn').addEventListener('click', () => {
+  const nameInput = document.getElementById('save-playlist-name');
+  const customName = nameInput.value.trim() || audioEngine.currentTrackMeta.name;
+  const meta = audioEngine.currentTrackMeta;
+
+  if (meta.type === 'mic' || meta.type === 'tab') {
+    updateStatus('即時串流（麥克風/分頁分享）無法永久儲存至歌單，請儲存檔案或 YouTube。');
+    return;
+  }
+
+  savedPlaylist.push({
+    type: meta.type,
+    name: customName,
+    source: meta.source
+  });
+  savePlaylistToStorage();
+  nameInput.value = '';
+  updateStatus(`成功將「${customName}」儲存至下次回來即有的記憶歌單！`);
+});
+
+/* ============================================================================
+   4. Three.js 0.187.0 場景、防過曝管線與色票系統
+============================================================================ */
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({
+  antialias: !deviceTier.isMobile,
+  preserveDrawingBuffer: true,
+  powerPreference: 'high-performance'
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, deviceTier.maxDpr));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.70;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070605);
+scene.fog = new THREE.FogExp2(0x070605, 0.018);
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 250);
+camera.position.set(0, 2.5, 22);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 4;
+controls.maxDistance = 75;
+
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.42, 0.55, 0.68
+);
+bloomPass.enabled = deviceTier.defaultBloom;
+composer.addPass(bloomPass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+const state = {
+  activeFx: 'laser_tunnel',
+  theme: 'noir',
+  customHue: null,
+  baseHue: 38 / 360,
+  brightness: 0.70,
+  particleCount: deviceTier.defaultParticles,
+  reactivity: 1.2,
+  lineLength: 1.0,
+  bloomEnabled: deviceTier.defaultBloom
+};
+
+const THEMES = {
+  noir:   { h1: 0.105, h2: 0.02,  s: 0.78, l: 0.50 },
+  candy:  { h1: 0.91,  h2: 0.53,  s: 0.80, l: 0.54 },
+  neon:   { h1: 0.82,  h2: 0.48,  s: 0.88, l: 0.52 },
+  ocean:  { h1: 0.54,  h2: 0.63,  s: 0.82, l: 0.48 },
+  aurora: { h1: 0.40,  h2: 0.76,  s: 0.78, l: 0.50 }
+};
+
+function getThemeColor(tNorm = 0, outColor = new THREE.Color()) {
+  const th = THEMES[state.theme] || THEMES.noir;
+  let h;
+  if (state.customHue !== null) {
+    h = (state.customHue + tNorm * 0.18) % 1.0;
+  } else {
+    h = th.h1 + (th.h2 - th.h1) * tNorm;
+    if (h < 0) h += 1;
+  }
+  const l = Math.min(0.56, th.l);
+  return outColor.setHSL(h % 1.0, th.s, l);
+}
+
+let activeVisualizer = null;
+
+function disposeHierarchy(obj) {
+  if (!obj) return;
+  while (obj.children && obj.children.length > 0) {
+    const child = obj.children[0];
+    disposeHierarchy(child);
+    obj.remove(child);
+  }
+  if (obj.geometry) obj.geometry.dispose();
+  if (obj.material) {
+    if (Array.isArray(obj.material)) {
+      obj.material.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+    } else {
+      if (obj.material.map) obj.material.map.dispose();
+      obj.material.dispose();
+    }
+  }
+}
+
+/* ============================================================================
+   5. 12 種 3D 音樂視覺特效實作
+============================================================================ */
+const EFFECTS_META = [
+  { id: 'laser_tunnel',      code: '01', name: '雷射隧道', group: 'v4' },
+  { id: 'aurora_ribbon',     code: '02', name: '極光絲帶', group: 'v4' },
+  { id: 'neon_wave',         code: '03', name: '霓虹波形', group: 'v4' },
+  { id: 'particle_galaxy',   code: '04', name: '粒子星河', group: 'v4' },
+  { id: 'fiber_optics',      code: '05', name: '光纖絲線', group: 'v4' },
+  { id: 'circular_spectrum', code: '06', name: '環形頻譜', group: 'v4' },
+  { id: 'classic_sphere',    code: '07', name: '聲波球體', group: 'classic' },
+  { id: 'classic_vortex',    code: '08', name: '能量漩渦', group: 'classic' },
+  { id: 'classic_fountain',  code: '09', name: '音律噴泉', group: 'classic' },
+  { id: 'classic_cube',      code: '10', name: '頻譜矩陣', group: 'classic' },
+  { id: 'classic_dna',       code: '11', name: '雙螺旋鏈', group: 'classic' },
+  { id: 'classic_starfield', code: '12', name: '星際穿越', group: 'classic' }
+];
+
+function createSoftDotTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.92)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createVisualizer(id) {
+  const group = new THREE.Group();
+  const cTmp = new THREE.Color();
+
+  if (id === 'laser_tunnel') {
+    const ringCount = 26;
+    const rings = [];
+    for (let i = 0; i < ringCount; i++) {
+      const geo = new THREE.RingGeometry(4.2, 4.34, 8);
+      const mat = new THREE.MeshBasicMaterial({
+        color: getThemeColor(i / ringCount), side: THREE.DoubleSide,
+        transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.z = -i * 2.6; mesh.rotation.z = i * 0.15;
+      group.add(mesh);
+      rings.push(mesh);
+    }
+    const beamCount = 8;
+    const beamPos = new Float32Array(beamCount * 2 * 3);
+    const beamCol = new Float32Array(beamCount * 2 * 3);
+    for (let b = 0; b < beamCount; b++) {
+      const ang = (b / beamCount) * Math.PI * 2 + Math.PI / 8;
+      const r = 4.25;
+      beamPos[b * 6] = Math.cos(ang) * r; beamPos[b * 6 + 1] = Math.sin(ang) * r; beamPos[b * 6 + 2] = 6;
+      beamPos[b * 6 + 3] = Math.cos(ang) * r; beamPos[b * 6 + 4] = Math.sin(ang) * r; beamPos[b * 6 + 5] = -68;
+      getThemeColor(b / beamCount, cTmp);
+      beamCol[b * 6] = beamCol[b * 6 + 3] = cTmp.r;
+      beamCol[b * 6 + 1] = beamCol[b * 6 + 4] = cTmp.g;
+      beamCol[b * 6 + 2] = beamCol[b * 6 + 5] = cTmp.b;
+    }
+    const beamGeo = new THREE.BufferGeometry();
+    beamGeo.setAttribute('position', new THREE.BufferAttribute(beamPos, 3));
+    beamGeo.setAttribute('color', new THREE.BufferAttribute(beamCol, 3));
+    const beams = new THREE.LineSegments(beamGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending }));
+    group.add(beams);
+
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        const speed = 10 + a.bass * 36 * react;
+        const rotSpeed = 0.25 + a.mid * 1.8 * react;
+        rings.forEach((r, idx) => {
+          r.position.z += speed * dt;
+          if (r.position.z > 6) r.position.z -= ringCount * 2.6;
+          r.rotation.z += rotSpeed * dt * (idx % 2 === 0 ? 1 : -1);
+          const band = a.bands32[idx % 32];
+          const pulse = 1 + (a.bass * 0.35 + band * 0.28) * react;
+          r.scale.set(pulse, pulse, 1);
+          getThemeColor((idx / ringCount + t * 0.05) % 1, r.material.color);
+          r.material.opacity = THREE.MathUtils.clamp(1 - Math.abs(r.position.z) / 68, 0.15, 0.85) * (0.55 + a.bass * 0.3);
+        });
+        beams.rotation.z += rotSpeed * 0.5 * dt;
+        const bScale = 1 + a.bass * 0.35 * react;
+        beams.scale.set(bScale, bScale, state.lineLength);
+      }
+    };
+  }
+
+  if (id === 'aurora_ribbon') {
+    const layers = 7;
+    const segX = 110;
+    const ribbons = [];
+    for (let l = 0; l < layers; l++) {
+      const geo = new THREE.PlaneGeometry(34, 4.2, segX, 1);
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3));
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }));
+      mesh.position.set(0, (l - 3) * 0.9, -l * 2.4 + 4);
+      mesh.rotation.x = -0.28;
+      group.add(mesh);
+      ribbons.push(mesh);
+    }
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        ribbons.forEach((mesh, l) => {
+          const pos = mesh.geometry.attributes.position;
+          const col = mesh.geometry.attributes.color;
+          getThemeColor(l / layers, cTmp);
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const isTop = pos.getY(i) > 0;
+            const normX = (x + 17) / 34;
+            const band = a.bands32[Math.floor(normX * 31)];
+            const waveMid = Math.sin(x * 0.24 + t * 1.4 + l * 0.85) * (1.2 + a.mid * 3.8 * react);
+            const waveTreble = Math.cos(x * 0.95 - t * 3.8 + l) * (a.treble * 1.1 * react + band * 0.9);
+            const curtainHeight = (1.6 + band * 2.2 * react) * state.lineLength;
+
+            pos.setY(i, (isTop ? curtainHeight : -curtainHeight) + waveMid + waveTreble);
+            pos.setZ(i, Math.cos(x * 0.18 + t + l) * 1.5);
+            const edgeFactor = isTop ? 0.28 : 0.72;
+            const ampBoost = 0.65 + band * 0.45;
+            col.setXYZ(i, cTmp.r * edgeFactor * ampBoost, cTmp.g * edgeFactor * ampBoost, cTmp.b * edgeFactor * ampBoost);
+          }
+          pos.needsUpdate = true; col.needsUpdate = true;
+        });
+      }
+    };
+  }
+
+  if (id === 'neon_wave') {
+    const layerCount = 16;
+    const pointsPerLine = 96;
+    const waveLines = [];
+    for (let l = 0; l < layerCount; l++) {
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(pointsPerLine * 3);
+      for (let i = 0; i < pointsPerLine; i++) positions[i * 3] = ((i / (pointsPerLine - 1)) - 0.5) * 32;
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: getThemeColor(l / layerCount), transparent: true, opacity: THREE.MathUtils.lerp(0.92, 0.22, l / layerCount) }));
+      line.position.set(0, (l - layerCount * 0.5) * 0.22 - 1.2, 6 - l * 1.9);
+      group.add(line);
+      waveLines.push({ line, history: new Float32Array(pointsPerLine) });
+    }
+    const starCount = Math.min(1200, state.particleCount);
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      starPos[i * 3] = (Math.random() - 0.5) * 90;
+      starPos[i * 3 + 1] = (Math.random() - 0.5) * 55;
+      starPos[i * 3 + 2] = -Math.random() * 65;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    group.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x9c8e78, size: 0.16, transparent: true, opacity: 0.65 })));
+
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        for (let l = layerCount - 1; l > 0; l--) waveLines[l].history.set(waveLines[l - 1].history);
+        const front = waveLines[0].history;
+        for (let i = 0; i < pointsPerLine; i++) {
+          const norm = Math.abs((i / (pointsPerLine - 1)) * 2 - 1);
+          const bandIdx = Math.min(31, Math.floor(norm * 32));
+          front[i] = a.bands32[bandIdx] * 6.5 * react * state.lineLength + Math.sin(i * 0.35 + t * 5.0) * (0.25 + a.treble * 1.4);
+        }
+        waveLines.forEach((item, l) => {
+          const pos = item.line.geometry.attributes.position;
+          getThemeColor(l / layerCount, item.line.material.color);
+          for (let i = 0; i < pointsPerLine; i++) pos.setY(i, item.history[i]);
+          pos.needsUpdate = true;
+        });
+      }
+    };
+  }
+
+  if (id === 'particle_galaxy') {
+    const count = state.particleCount;
+    const positions = new Float32Array(count * 3), colors = new Float32Array(count * 3), randoms = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const r = Math.pow(Math.random(), 0.75) * 14.0;
+      const ang = ((i % 4) / 4) * Math.PI * 2 + r * 0.55 + (Math.random() - 0.5) * 1.35;
+      positions[i * 3] = Math.cos(ang) * r; positions[i * 3 + 1] = (Math.random() - 0.5) * 1.6; positions[i * 3 + 2] = Math.sin(ang) * r;
+      getThemeColor(r / 14.0, cTmp);
+      colors[i * 3] = cTmp.r; colors[i * 3 + 1] = cTmp.g; colors[i * 3 + 2] = cTmp.b;
+      randoms[i * 3] = r; randoms[i * 3 + 1] = ang; randoms[i * 3 + 2] = Math.random() * 6.283;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aMeta', new THREE.BufferAttribute(randoms, 3));
+
+    const shaderMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uBass: { value: 0 }, uTreble: { value: 0 }, uPixelRatio: { value: renderer.getPixelRatio() } },
+      vertexShader: `
+        attribute vec3 aColor; attribute vec3 aMeta; uniform float uTime; uniform float uBass; uniform float uTreble; uniform float uPixelRatio; varying vec3 vColor; varying float vTwinkle;
+        void main() {
+          vColor = aColor; float r = aMeta.x; float seed = aMeta.z;
+          vec3 pos = position; pos.xz *= (1.0 + uBass * 0.36 * (1.0 - r / 18.0));
+          pos.y += sin(uTime * 2.2 + r * 0.8 + seed) * (0.25 + uBass * 0.8);
+          vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+          vTwinkle = 0.55 + 0.45 * sin(uTime * (4.0 + uTreble * 14.0) + seed * 3.0);
+          gl_PointSize = (18.0 + uTreble * 14.0 * vTwinkle) * uPixelRatio / max(1.0, -mvPosition.z);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `varying vec3 vColor; varying float vTwinkle; void main() { float d = length(gl_PointCoord - vec2(0.5)); if (d > 0.5) discard; gl_FragColor = vec4(vColor, smoothstep(0.5, 0.05, d) * vTwinkle * 0.85); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    const points = new THREE.Points(geo, shaderMat);
+    points.rotation.x = 0.42;
+    group.add(points);
+
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        shaderMat.uniforms.uTime.value = t;
+        shaderMat.uniforms.uBass.value = a.bass * react;
+        shaderMat.uniforms.uTreble.value = a.treble * react;
+        points.rotation.y += (0.14 + a.mid * 1.35 * react) * dt;
+        const colAttr = geo.attributes.aColor, metaAttr = geo.attributes.aMeta;
+        for (let i = 0; i < count; i++) {
+          getThemeColor(metaAttr.getX(i) / 14.0, cTmp);
+          colAttr.setXYZ(i, cTmp.r, cTmp.g, cTmp.b);
+        }
+        colAttr.needsUpdate = true;
+      }
+    };
+  }
+
+  if (id === 'fiber_optics') {
+    const strandCount = Math.min(360, Math.floor(state.particleCount / 6));
+    const segsPerStrand = 14, totalSegments = strandCount * segsPerStrand;
+    const positions = new Float32Array(totalSegments * 2 * 3), colors = new Float32Array(totalSegments * 2 * 3), strandSeeds = [];
+    for (let s = 0; s < strandCount; s++) {
+      const ang = Math.random() * Math.PI * 2, rad = Math.sqrt(Math.random()) * 11;
+      strandSeeds.push({ bx: Math.cos(ang) * rad, bz: Math.sin(ang) * rad, height: (6.5 + Math.random() * 6.5), phase: Math.random() * Math.PI * 2, band: s % 32 });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }));
+    lines.position.y = -5.5;
+    group.add(lines);
+
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        const pos = geo.attributes.position.array, col = geo.attributes.color.array;
+        let ptr = 0;
+        for (let s = 0; s < strandCount; s++) {
+          const st = strandSeeds[s];
+          const hTotal = st.height * state.lineLength * (0.85 + a.bands32[st.band] * 0.45 * react);
+          let prevX = st.bx, prevY = 0, prevZ = st.bz;
+          for (let k = 1; k <= segsPerStrand; k++) {
+            const ratio = k / segsPerStrand;
+            const nx = st.bx + Math.sin(t * 1.3 + st.phase + ratio * 2.2) * (Math.pow(ratio, 1.6) * (1.2 + a.mid * 4.5 * react));
+            const ny = ratio * hTotal;
+            const nz = st.bz + Math.cos(t * 1.1 + st.phase + ratio * 2.0) * (Math.pow(ratio, 1.6) * (1.2 + a.mid * 4.5 * react));
+            pos[ptr] = prevX; pos[ptr+1] = prevY; pos[ptr+2] = prevZ;
+            pos[ptr+3] = nx; pos[ptr+4] = ny; pos[ptr+5] = nz;
+            getThemeColor(ratio * 0.85, cTmp);
+            const fade = 0.25 + ratio * 0.75;
+            col[ptr] = cTmp.r * fade; col[ptr+1] = cTmp.g * fade; col[ptr+2] = cTmp.b * fade;
+            col[ptr+3] = cTmp.r * fade; col[ptr+4] = cTmp.g * fade; col[ptr+5] = cTmp.b * fade;
+            prevX = nx; prevY = ny; prevZ = nz; ptr += 6;
+          }
+        }
+        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+      }
+    };
+  }
+
+  if (id === 'circular_spectrum') {
+    const layers = [{ rays: 96, innerR: 2.6, maxLen: 3.4, z: 0.6 }, { rays: 128, innerR: 4.5, maxLen: 4.2, z: 0.0 }, { rays: 160, innerR: 6.6, maxLen: 5.0, z: -0.6 }];
+    const ringObjs = layers.map((cfg, idx) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cfg.rays * 2 * 3), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(cfg.rays * 2 * 3), 3));
+      const segs = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9 }));
+      segs.position.z = cfg.z; group.add(segs);
+      return { cfg, segs, idx };
+    });
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        ringObjs.forEach(({ cfg, segs, idx }) => {
+          const pos = segs.geometry.attributes.position.array, col = segs.geometry.attributes.color.array;
+          const rIn = cfg.innerR * (1 + a.bass * 0.25 * react);
+          for (let i = 0; i < cfg.rays; i++) {
+            const ang = (i / cfg.rays) * Math.PI * 2;
+            const sym = Math.abs(((i % (cfg.rays / 2)) / (cfg.rays / 2)) * 2 - 1);
+            const band = a.bands32[Math.min(31, Math.floor(sym * 32))];
+            const rOut = rIn + (0.22 + band * cfg.maxLen * react) * state.lineLength;
+            const cos = Math.cos(ang), sin = Math.sin(ang), p = i * 6;
+            pos[p] = cos * rIn; pos[p+1] = sin * rIn; pos[p+2] = 0;
+            pos[p+3] = cos * rOut; pos[p+4] = sin * rOut; pos[p+5] = 0;
+            getThemeColor((idx * 0.28 + band * 0.6) % 1, cTmp);
+            col[p] = cTmp.r * 0.7; col[p+1] = cTmp.g * 0.7; col[p+2] = cTmp.b * 0.7;
+            col[p+3] = cTmp.r; col[p+4] = cTmp.g; col[p+5] = cTmp.b;
+          }
+          segs.geometry.attributes.position.needsUpdate = true; segs.geometry.attributes.color.needsUpdate = true;
+          segs.rotation.z += (idx % 2 === 0 ? 0.18 : -0.14) * dt * (1 + a.mid);
+        });
+      }
+    };
+  }
+
+  if (id === 'classic_sphere') {
+    const count = state.particleCount;
+    const basePos = new Float32Array(count * 3), pos = new Float32Array(count * 3), col = new Float32Array(count * 3), radius = 6.2;
+    for (let i = 0; i < count; i++) {
+      const phi = Math.acos(1 - 2 * (i + 0.5) / count), theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      basePos[i * 3] = pos[i * 3] = Math.sin(phi) * Math.cos(theta) * radius;
+      basePos[i * 3 + 1] = pos[i * 3 + 1] = Math.cos(phi) * radius;
+      basePos[i * 3 + 2] = pos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * radius;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.22, map: createSoftDotTexture(), vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    group.add(points);
+
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        const pArr = geo.attributes.position.array, cArr = geo.attributes.color.array;
+        for (let i = 0; i < count; i++) {
+          const bx = basePos[i * 3], by = basePos[i * 3 + 1], bz = basePos[i * 3 + 2];
+          const scale = 1 + (a.bass * 0.42 + a.bands32[i % 32] * 0.35) * react + Math.sin(by * 0.9 + t * 4.5) * (a.treble * 1.4 * react) * 0.14;
+          pArr[i * 3] = bx * scale; pArr[i * 3 + 1] = by * scale; pArr[i * 3 + 2] = bz * scale;
+          getThemeColor((by / (radius * 2) + 0.5), cTmp);
+          cArr[i * 3] = cTmp.r; cArr[i * 3 + 1] = cTmp.g; cArr[i * 3 + 2] = cTmp.b;
+        }
+        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+        points.rotation.y += (0.25 + a.mid * 0.9) * dt;
+      }
+    };
+  }
+
+  if (id === 'classic_vortex') {
+    const count = state.particleCount;
+    const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), meta = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      meta[i * 3] = (i / count) * Math.PI * 18;
+      meta[i * 3 + 1] = 1.2 + (i / count) * 11.5;
+      meta[i * 3 + 2] = ((i / count) - 0.5) * 14;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    group.add(new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.24, map: createSoftDotTexture(), vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })));
+
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        const pArr = geo.attributes.position.array, cArr = geo.attributes.color.array;
+        const spin = t * (1.2 + a.mid * 4.5 * react);
+        for (let i = 0; i < count; i++) {
+          const norm = i / count, ang = meta[i * 3] + spin * (1.3 - norm * 0.6), r = meta[i * 3 + 1] * (1 + a.bass * 0.32 * react);
+          pArr[i * 3] = Math.cos(ang) * r;
+          pArr[i * 3 + 1] = meta[i * 3 + 2] + Math.sin(ang * 2 + t * 3) * (a.bands32[i % 32] * 2.2 * react);
+          pArr[i * 3 + 2] = Math.sin(ang) * r;
+          getThemeColor(norm, cTmp);
+          cArr[i * 3] = cTmp.r; cArr[i * 3 + 1] = cTmp.g; cArr[i * 3 + 2] = cTmp.b;
+        }
+        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+      }
+    };
+  }
+
+  if (id === 'classic_fountain') {
+    const count = state.particleCount;
+    const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), seeds = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) { seeds[i * 3] = Math.random(); seeds[i * 3 + 1] = Math.random() * Math.PI * 2; seeds[i * 3 + 2] = 0.65 + Math.random() * 0.55; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.23, map: createSoftDotTexture(), vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    points.position.y = -5.5; group.add(points);
+
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        const pArr = geo.attributes.position.array, cArr = geo.attributes.color.array;
+        const peakH = (7.5 + a.bass * 11.5 * react) * state.lineLength;
+        for (let i = 0; i < count; i++) {
+          const life = (seeds[i * 3] + t * seeds[i * 3 + 2] * 0.55) % 1.0, ang = seeds[i * 3 + 1] + t * 0.35, r = life * (8.5 + a.mid * 4.5 * react);
+          pArr[i * 3] = Math.cos(ang) * r; pArr[i * 3 + 1] = 4 * peakH * life * (1 - life); pArr[i * 3 + 2] = Math.sin(ang) * r;
+          getThemeColor(life, cTmp);
+          cArr[i * 3] = cTmp.r; cArr[i * 3 + 1] = cTmp.g; cArr[i * 3 + 2] = cTmp.b;
+        }
+        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+      }
+    };
+  }
+
+  if (id === 'classic_cube') {
+    const grid = Math.max(10, Math.min(22, Math.round(Math.cbrt(state.particleCount) * 1.35)));
+    const count = grid * grid * grid, pos = new Float32Array(count * 3), col = new Float32Array(count * 3), spacing = 12 / grid;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.25, map: createSoftDotTexture(), vertexColors: true, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
+    group.add(points);
+
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        const pArr = geo.attributes.position.array, cArr = geo.attributes.color.array;
+        let idx = 0;
+        for (let x = 0; x < grid; x++) {
+          const band = a.bands32[Math.floor((x / grid) * 32)];
+          for (let y = 0; y < grid; y++) {
+            for (let z = 0; z < grid; z++) {
+              pArr[idx * 3] = (x - grid * 0.5) * spacing;
+              pArr[idx * 3 + 1] = (y - grid * 0.5) * spacing + band * 4.5 * react * state.lineLength * ((y + 1) / grid);
+              pArr[idx * 3 + 2] = (z - grid * 0.5) * spacing;
+              getThemeColor((x / grid * 0.6 + band * 0.4), cTmp);
+              cArr[idx * 3] = cTmp.r; cArr[idx * 3 + 1] = cTmp.g; cArr[idx * 3 + 2] = cTmp.b;
+              idx++;
+            }
+          }
+        }
+        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+        points.rotation.y += (0.28 + a.mid * 0.7) * dt; points.rotation.x = Math.sin(t * 0.5) * 0.25;
+      }
+    };
+  }
+
+  if (id === 'classic_dna') {
+    const count = state.particleCount;
+    const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.25, map: createSoftDotTexture(), vertexColors: true, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
+    group.add(points);
+
+    return {
+      group,
+      update(dt, t, a) {
+        const react = state.reactivity;
+        const pArr = geo.attributes.position.array, cArr = geo.attributes.color.array;
+        const rBase = (3.2 + a.bass * 2.1 * react) * state.lineLength, spin = t * (1.2 + a.mid * 3.0 * react);
+        for (let i = 0; i < count; i++) {
+          const norm = i / count, y = (norm - 0.5) * 18, twist = norm * Math.PI * 5 + spin, role = i % 5;
+          let x, z, hueShift;
+          if (role === 0) { x = Math.cos(twist) * rBase; z = Math.sin(twist) * rBase; hueShift = 0.0; }
+          else if (role === 1) { x = Math.cos(twist + Math.PI) * rBase; z = Math.sin(twist + Math.PI) * rBase; hueShift = 0.75; }
+          else {
+            const bridgeT = ((role - 2) / 2) * 2 - 1;
+            x = Math.cos(twist) * rBase * bridgeT * 0.85; z = Math.sin(twist) * rBase * bridgeT * 0.85; hueShift = 0.4;
+          }
+          pArr[i * 3] = x; pArr[i * 3 + 1] = y; pArr[i * 3 + 2] = z;
+          getThemeColor((norm * 0.5 + hueShift) % 1, cTmp);
+          cArr[i * 3] = cTmp.r; cArr[i * 3 + 1] = cTmp.g; cArr[i * 3 + 2] = cTmp.b;
+        }
+        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+      }
+    };
+  }
+
+  const count = state.particleCount;
+  const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 44; pos[i * 3 + 1] = (Math.random() - 0.5) * 32; pos[i * 3 + 2] = -Math.random() * 90 + 15;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const stars = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.26, map: createSoftDotTexture(), vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  group.add(stars);
+
+  return {
+    group,
+    update(dt, t, a) {
+      const react = state.reactivity;
+      const warpSpeed = 16 + a.bass * 75 * react, pArr = geo.attributes.position.array, cArr = geo.attributes.color.array;
+      for (let i = 0; i < count; i++) {
+        pArr[i * 3 + 2] += warpSpeed * dt;
+        if (pArr[i * 3 + 2] > 22) {
+          pArr[i * 3] = (Math.random() - 0.5) * 44; pArr[i * 3 + 1] = (Math.random() - 0.5) * 32; pArr[i * 3 + 2] = -85;
+        }
+        const depthNorm = THREE.MathUtils.clamp((pArr[i * 3 + 2] + 85) / 107, 0, 1);
+        getThemeColor(depthNorm, cTmp);
+        cArr[i * 3] = cTmp.r * depthNorm; cArr[i * 3 + 1] = cTmp.g * depthNorm; cArr[i * 3 + 2] = cTmp.b * depthNorm;
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+      stars.rotation.z += (0.08 + a.mid * 0.4) * dt;
+    }
+  };
+}
+
+function switchEffect(id) {
+  state.activeFx = id;
+  if (activeVisualizer) {
+    disposeHierarchy(activeVisualizer.group);
+    scene.remove(activeVisualizer.group);
+    activeVisualizer = null;
+  }
+  activeVisualizer = createVisualizer(id);
+  scene.add(activeVisualizer.group);
+
+  document.querySelectorAll('.fx-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.fx === id));
+  const meta = EFFECTS_META.find(e => e.id === id);
+  if (meta) document.getElementById('active-fx-label').textContent = `目前證物：[${meta.code}] ${meta.name}`;
+}
+
+/* ============================================================================
+   6. UI 互動綁定與歌單初始化
+============================================================================ */
+function buildEffectButtons() {
+  const v4Grid = document.getElementById('fx-grid-v4'), clGrid = document.getElementById('fx-grid-classic');
+  EFFECTS_META.forEach(item => {
+    const btn = document.createElement('button');
+    btn.className = 'fx-btn' + (item.id === state.activeFx ? ' active' : '');
+    btn.dataset.fx = item.id;
+    btn.innerHTML = `<span class="fx-id">FILE-${item.code}</span><span class="fx-name">${item.name}</span>`;
+    btn.addEventListener('click', () => switchEffect(item.id));
+    (item.group === 'v4' ? v4Grid : clGrid).appendChild(btn);
+  });
+}
+buildEffectButtons();
+renderPlaylistUI();
+
+const statusEl = document.getElementById('audio-status-text');
+function updateStatus(msg) { statusEl.textContent = msg; }
+function setSourceActiveBtn(activeId) {
+  ['src-synth-btn', 'src-file-btn', 'src-mic-btn', 'src-tab-btn'].forEach(id => {
+    document.getElementById(id).classList.toggle('active', id === activeId);
+  });
+}
+
+document.getElementById('src-synth-btn').addEventListener('click', () => {
+  audioEngine.startSynth();
+  setSourceActiveBtn('src-synth-btn');
+  document.getElementById('play-pause-btn').textContent = '⏸ 靜音/暫停';
+  updateStatus('監聽中：原創偵探懸疑合成器。');
+});
+
+const fileInput = document.getElementById('audio-file-input');
+document.getElementById('src-file-btn').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    await audioEngine.loadAudioFile(file);
+    setSourceActiveBtn('src-file-btn');
+    document.getElementById('play-pause-btn').textContent = '⏸ 靜音/暫停';
+    updateStatus(`循環播放證物音檔：${file.name}`);
+  } catch (err) {
+    updateStatus(`音檔載入失敗：${err.message}`);
+  }
+});
+
+const dropOverlay = document.getElementById('drop-overlay');
+window.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.add('active'); });
+window.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) dropOverlay.classList.remove('active'); });
+window.addEventListener('drop', async (e) => {
+  e.preventDefault(); dropOverlay.classList.remove('active');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    try {
+      await audioEngine.loadAudioFile(file);
+      setSourceActiveBtn('src-file-btn');
+      document.getElementById('play-pause-btn').textContent = '⏸ 靜音/暫停';
+      updateStatus(`循環播放拖放音檔：${file.name}`);
+    } catch (err) {
+      updateStatus(`音檔載入失敗：${err.message}`);
+    }
+  }
+});
+
+document.getElementById('src-mic-btn').addEventListener('click', async () => {
+  try {
+    await audioEngine.startMicrophone();
+    setSourceActiveBtn('src-mic-btn');
+    document.getElementById('play-pause-btn').textContent = '⏸ 靜音/暫停';
+    updateStatus('麥克風監聽已啟動（已自動靜音喇叭防止回授）。');
+  } catch (err) {
+    updateStatus(`無法存取麥克風：${err.message}`);
+  }
+});
+
+function extractYoutubeId(input) {
+  const str = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+  const match = str.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+  return match ? match[1] : null;
+}
+
+document.getElementById('yt-load-btn').addEventListener('click', async () => {
+  const raw = document.getElementById('yt-url-input').value;
+  try {
+    await audioEngine.loadYouTube(raw);
+    setSourceActiveBtn('');
+    document.getElementById('play-pause-btn').textContent = '▶ 播放監聽';
+    updateStatus('已嵌入 YouTube 播放器。請點擊「分享分頁音訊」擷取真實聲紋（未分享前頻譜維持 0）。');
+  } catch (err) {
+    updateStatus(`無效的 YouTube 網址或影片 ID。`);
+  }
+});
+
+document.getElementById('src-tab-btn').addEventListener('click', async () => {
+  try {
+    await audioEngine.startTabAudioShare();
+    setSourceActiveBtn('src-tab-btn');
+    document.getElementById('play-pause-btn').textContent = '⏸ 靜音/暫停';
+    updateStatus('已成功擷取分頁真實音軌！');
+  } catch (err) {
+    updateStatus(`分頁音訊擷取未完成：${err.message}`);
+  }
+});
+
+document.getElementById('play-pause-btn').addEventListener('click', () => {
+  if (!audioEngine.ctx && audioEngine.mode === 'synth') {
+    audioEngine.startSynth();
+    document.getElementById('play-pause-btn').textContent = '⏸ 靜音/暫停';
+    updateStatus('監聽中：原創偵探懸疑合成器。');
+    return;
+  }
+  const playing = audioEngine.togglePlayPause();
+  document.getElementById('play-pause-btn').textContent = playing ? '⏸ 靜音/暫停' : '▶ 播放監聽';
+});
+
+document.getElementById('reset-cam-btn').addEventListener('click', () => {
+  camera.position.set(0, 2.5, 22); controls.target.set(0, 0, 0); controls.update();
+});
+
+document.querySelectorAll('.theme-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.theme = btn.dataset.theme; state.customHue = null;
+    document.getElementById('val-hue').textContent = '主題預設';
+  });
+});
+
+const bloomBtn = document.getElementById('bloom-toggle-btn');
+bloomBtn.textContent = `Bloom 發光：${state.bloomEnabled ? '開' : '關'}`;
+bloomBtn.classList.toggle('active', state.bloomEnabled);
+bloomBtn.addEventListener('click', () => {
+  state.bloomEnabled = !state.bloomEnabled;
+  bloomPass.enabled = state.bloomEnabled;
+  bloomBtn.textContent = `Bloom 發光：${state.bloomEnabled ? '開' : '關'}`;
+  bloomBtn.classList.toggle('active', state.bloomEnabled);
+});
+
+document.getElementById('ctrl-hue').addEventListener('input', (e) => {
+  state.customHue = Number(e.target.value) / 360;
+  document.getElementById('val-hue').textContent = `${e.target.value}°`;
+});
+
+document.getElementById('ctrl-brightness').addEventListener('input', (e) => {
+  state.brightness = Number(e.target.value) / 100;
+  renderer.toneMappingExposure = state.brightness;
+  document.getElementById('val-brightness').textContent = `${e.target.value}%`;
+});
+
+const pSlider = document.getElementById('ctrl-particles');
+pSlider.value = deviceTier.defaultParticles;
+document.getElementById('val-particles').textContent = deviceTier.defaultParticles;
+pSlider.addEventListener('input', (e) => {
+  state.particleCount = Number(e.target.value);
+  document.getElementById('val-particles').textContent = e.target.value;
+  switchEffect(state.activeFx);
+});
+
+document.getElementById('ctrl-reactivity').addEventListener('input', (e) => {
+  state.reactivity = Number(e.target.value);
+  document.getElementById('val-reactivity').textContent = `${state.reactivity.toFixed(2)}x`;
+});
+
+document.getElementById('ctrl-linelen').addEventListener('input', (e) => {
+  state.lineLength = Number(e.target.value);
+  document.getElementById('val-linelen').textContent = `${state.lineLength.toFixed(2)}x`;
+});
+
+document.getElementById('ctrl-volume').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  audioEngine.setVolume(v / 100);
+  document.getElementById('val-volume').textContent = `${v}%`;
+});
+
+const drawerLeft = document.getElementById('drawer-left');
+const drawerRight = document.getElementById('drawer-right');
+const btnLeft = document.getElementById('toggle-left-btn');
+const btnRight = document.getElementById('toggle-right-btn');
+
+if (deviceTier.isMobile) {
+  drawerLeft.classList.add('collapsed'); drawerRight.classList.add('collapsed');
+  btnLeft.classList.remove('active'); btnRight.classList.remove('active');
+}
+
+btnLeft.addEventListener('click', () => {
+  const willOpen = drawerLeft.classList.contains('collapsed');
+  drawerLeft.classList.toggle('collapsed'); btnLeft.classList.toggle('active', willOpen);
+  if (deviceTier.isMobile && willOpen) { drawerRight.classList.add('collapsed'); btnRight.classList.remove('active'); }
+});
+
+btnRight.addEventListener('click', () => {
+  const willOpen = drawerRight.classList.contains('collapsed');
+  drawerRight.classList.toggle('collapsed'); btnRight.classList.toggle('active', willOpen);
+  if (deviceTier.isMobile && willOpen) { drawerLeft.classList.add('collapsed'); btnLeft.classList.remove('active'); }
+});
+
+function togglePureVisual(forceState) {
+  document.body.classList.toggle('pure-visual', typeof forceState === 'boolean' ? forceState : !document.body.classList.contains('pure-visual'));
+}
+document.getElementById('pure-visual-btn').addEventListener('click', () => togglePureVisual(true));
+document.getElementById('exit-pure-btn').addEventListener('click', () => togglePureVisual(false));
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('pure-visual')) togglePureVisual(false); });
+
+document.getElementById('fullscreen-btn').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  else document.exitFullscreen().catch(() => {});
+});
+
+document.getElementById('screenshot-btn').addEventListener('click', () => {
+  composer.render();
+  const link = document.createElement('a');
+  link.download = `noir-acoustics-${state.activeFx}-${Date.now()}.png`;
+  link.href = renderer.domElement.toDataURL('image/png');
+  link.click();
+});
+
+const specCanvas = document.getElementById('spectrum-canvas');
+const specCtx = specCanvas.getContext('2d');
+const meterBass = document.getElementById('meter-bass');
+const meterMid = document.getElementById('meter-mid');
+const meterTreble = document.getElementById('meter-treble');
+
+function drawSpectrumUI() {
+  const w = specCanvas.width, h = specCanvas.height;
+  specCtx.clearRect(0, 0, w, h);
+  const barW = w / 32;
+  for (let i = 0; i < 32; i++) {
+    const val = audioEngine.bands32[i], barH = Math.max(2, val * (h - 4));
+    specCtx.fillStyle = i < 10 ? '#d49b38' : (i < 22 ? '#c47b35' : '#a83232');
+    specCtx.fillRect(i * barW + 2, h - barH, barW - 4, barH);
+  }
+  meterBass.style.width = `${Math.min(100, Math.round(audioEngine.bass * 130))}%`;
+  meterMid.style.width = `${Math.min(100, Math.round(audioEngine.mid * 150))}%`;
+  meterTreble.style.width = `${Math.min(100, Math.round(audioEngine.treble * 180))}%`;
+}
+
+switchEffect('laser_tunnel');
+
+let isPageHidden = false, isContextLost = false, lastFrameTime = performance.now(), elapsedTotal = 0, frameCounter = 0, fpsLastTime = performance.now();
+const minFrameInterval = 1000 / deviceTier.targetFps;
+const fpsEl = document.getElementById('fps-counter');
+
+document.addEventListener('visibilitychange', () => { isPageHidden = document.hidden; if (!isPageHidden) lastFrameTime = performance.now(); });
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); isContextLost = true; updateStatus('WebGL 繪圖內容遺失...'); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { isContextLost = false; switchEffect(state.activeFx); updateStatus('WebGL 恢復正常。'); });
+window.addEventListener('resize', () => {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, deviceTier.maxDpr));
+  renderer.setSize(w, h); composer.setSize(w, h);
+});
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  if (isPageHidden || isContextLost) return;
+  const deltaMs = now - lastFrameTime;
+  if (deltaMs < minFrameInterval * 0.92) return;
+  const dt = Math.min(0.05, deltaMs / 1000);
+  lastFrameTime = now; elapsedTotal += dt;
+
+  audioEngine.update();
+  if (activeVisualizer) activeVisualizer.update(dt, elapsedTotal, audioEngine);
+
+  controls.update();
+  composer.render();
+  drawSpectrumUI();
+
+  frameCounter++;
+  if (now - fpsLastTime >= 600) {
+    fpsEl.textContent = `FPS: ${Math.round((frameCounter * 1000) / (now - fpsLastTime))} / ${deviceTier.targetFps}`;
+    frameCounter = 0; fpsLastTime = now;
+  }
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
